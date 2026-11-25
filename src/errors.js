@@ -3,12 +3,16 @@ export class InvalidDidError extends Error {
   name = 'InvalidDidError';
 }
 
-/** The identity document could not be obtained or violates the profile (spec 3.1, 3.2). */
+/** The server answered, but not with a document that meets the profile (spec 3.1, 3.2). */
 export class NotFoundError extends Error {
   name = 'NotFoundError';
 }
 
-/** A fetch failed below the HTTP layer, was blocked, or exceeded a resource limit. */
+/**
+ * No HTTP response was obtained: the name did not resolve to an address the
+ * driver may connect to, the connection failed, or the deadline passed. This is
+ * a transient failure and says nothing about the DID (spec 3.2 step 2).
+ */
 export class FetchError extends Error {
   name = 'FetchError';
 }

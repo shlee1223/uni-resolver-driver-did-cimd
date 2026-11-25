@@ -12,15 +12,14 @@ const resolve = createResolver({ fetchJson: createFetcher({ log: console.error }
 const failures = [];
 
 for (const did of TEST_IDENTIFIERS) {
-  const { didDocument, didResolutionMetadata, didDocumentMetadata } = await resolve(did);
+  const { didDocument, didResolutionMetadata } = await resolve(did);
   if (didDocument !== null) {
-    console.log(`ok       ${did} (${didDocument.verificationMethod.length} key(s))`);
+    console.log(
+      `ok       ${did} (${didDocument.verificationMethod.length} key(s), ${didDocument.authentication.length} in authentication)`
+    );
     continue;
   }
-  const reason = didDocumentMetadata.deactivated
-    ? 'deactivated: the document URL answers 410'
-    : didResolutionMetadata.error.detail;
-  console.log(`FAILED   ${did}: ${reason}`);
+  console.log(`FAILED   ${did}: ${didResolutionMetadata.error.detail}`);
   failures.push(did);
 }
 

@@ -116,10 +116,7 @@ function sendResolutionResult(response, mediaType, result) {
 
 function statusOf(result) {
   const error = result.didResolutionMetadata.error;
-  if (error) {
-    return STATUS_BY_ERROR[error.type] ?? 500;
-  }
-  return result.didDocumentMetadata.deactivated === true ? 410 : 200;
+  return error ? (STATUS_BY_ERROR[error.type] ?? 500) : 200;
 }
 
 function send(response, status, mediaType, body) {

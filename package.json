@@ -1,6 +1,6 @@
 {
   "name": "uni-resolver-driver-did-cimd",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Universal Resolver driver for the did:cimd DID method",
   "license": "Apache-2.0",
   "private": true,

@@ -4,9 +4,9 @@ import { parseDid } from '../src/did.js';
 import { InvalidDidError } from '../src/errors.js';
 
 const VALID = [
-  ['did:cimd:example.com:agents:billing', 'https://example.com/agents/billing', null],
+  ['did:cimd:example.com:clients:billing', 'https://example.com/clients/billing', null],
   ['did:cimd:example.com:client.json', 'https://example.com/client.json', null],
-  ['did:cimd:example.com%3A8443:agents:billing', 'https://example.com:8443/agents/billing', 8443],
+  ['did:cimd:example.com%3A8443:clients:billing', 'https://example.com:8443/clients/billing', 8443],
   ['did:cimd:example.com:a%3Ab', 'https://example.com/a%3Ab', null],
   ['did:cimd:example.com%3A443:c', 'https://example.com:443/c', 443],
   ['did:cimd:sub.example.co.uk:a_b:c-d:e.f', 'https://sub.example.co.uk/a_b/c-d/e.f', null],
@@ -26,9 +26,9 @@ for (const [did, baseUrl, port] of VALID) {
 }
 
 test('exposes the fetch target of an identifier with a port', () => {
-  const parsed = parseDid('did:cimd:example.com%3A8443:agents:billing');
+  const parsed = parseDid('did:cimd:example.com%3A8443:clients:billing');
   assert.equal(parsed.host, 'example.com');
-  assert.equal(parsed.path, '/agents/billing');
+  assert.equal(parsed.path, '/clients/billing');
 });
 
 const INVALID = [

@@ -2,17 +2,19 @@ import dns from 'node:dns';
 import https from 'node:https';
 import { isIP } from 'node:net';
 import { isPublicAddress } from './address-policy.js';
-import { FetchError } from './errors.js';
+import { FetchError, NotFoundError } from './errors.js';
 
 const DEFAULT_TIMEOUT_MS = 8000;
 const DEFAULT_MAX_BYTES = 256 * 1024;
 const USER_AGENT = 'uni-resolver-driver-did-cimd';
+const DEFAULT_ACCEPT = 'application/json';
 
 /**
  * @typedef {object} FetchTarget
  * @property {string} host
  * @property {number|null} port null selects the transport's default port
  * @property {string} path     request target, sent verbatim
+ * @property {string} [accept] Accept header; application/json when absent
  */
 
 /**
@@ -28,6 +30,10 @@ const USER_AGENT = 'uni-resolver-driver-did-cimd';
  * resolves to is checked, and the socket connects to exactly the addresses that
  * were checked: there is no second resolution a DNS answer could change between.
  * Redirects are never followed; a 3xx is returned to the caller as a status.
+ *
+ * A failure to obtain a response rejects with FetchError. A 200 response whose
+ * body is too large or is not JSON rejects with NotFoundError: the server
+ * answered, and what it served is not a usable document.
  *
  * The transport, lookup and address policy are parameters so that tests can
  * exercise this code against a local server. Production code uses the defaults.
@@ -69,7 +75,7 @@ export function createFetcher({
     });
   };
 
-  return function fetchJson({ host, port, path }) {
+  return function fetchJson({ host, port, path, accept = DEFAULT_ACCEPT }) {
     return new Promise((resolve, reject) => {
       if (isIP(host) !== 0) {
         reject(new FetchError(`${host} is an IP literal; only DNS names are fetched`));
@@ -80,7 +86,7 @@ export function createFetcher({
         port: port ?? undefined,
         path,
         method: 'GET',
-        headers: { accept: 'application/json', 'user-agent': USER_AGENT },
+        headers: { accept, 'user-agent': USER_AGENT },
         lookup: guardedLookup,
         agent: false,
       });
@@ -107,7 +113,7 @@ export function createFetcher({
             request.destroy();
             settle(
               reject,
-              error instanceof FetchError
+              error instanceof FetchError || error instanceof NotFoundError
                 ? error
                 : new FetchError(`response body could not be read: ${error.message}`)
             );
@@ -125,13 +131,13 @@ async function readJson(response, maxBytes) {
   for await (const chunk of response) {
     received += chunk.length;
     if (received > maxBytes) {
-      throw new FetchError(`response body exceeds ${maxBytes} bytes`);
+      throw new NotFoundError(`response body exceeds ${maxBytes} bytes`);
     }
     chunks.push(chunk);
   }
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
-    throw new FetchError('response body is not JSON');
+    throw new NotFoundError('response body is not JSON');
   }
 }

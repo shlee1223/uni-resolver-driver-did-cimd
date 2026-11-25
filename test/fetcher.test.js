@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { after, before, test } from 'node:test';
-import { FetchError } from '../src/errors.js';
+import { FetchError, NotFoundError } from '../src/errors.js';
 import { createFetcher } from '../src/fetcher.js';
 
 /** A local origin standing in for the remote one. Records every request line it sees. */
@@ -79,6 +79,12 @@ test('asks for JSON', async () => {
   assert.equal(json.host, `origin.test:${port}`);
 });
 
+test('sends the Accept header the caller asks for', async () => {
+  const accept = 'application/jwk-set+json, application/json';
+  const { json } = await localFetcher()({ ...target('/echo-headers'), accept });
+  assert.equal(json.accept, accept);
+});
+
 test('sends the path verbatim, escapes included', async () => {
   const { json } = await localFetcher()(target('/a%3Ab/%E2%9C%93?x=%2F'));
   assert.equal(json.path, '/a%3Ab/%E2%9C%93?x=%2F');
@@ -94,16 +100,22 @@ test('returns other statuses without a body', async () => {
   assert.deepEqual(await localFetcher()(target('/gone')), { status: 410 });
 });
 
-test('fails when a 200 response is not JSON', async () => {
-  await assert.rejects(localFetcher()(target('/html')), new FetchError('response body is not JSON'));
+test('reports a 200 response that is not JSON as an unusable document, not a failed fetch', async () => {
+  await assert.rejects(localFetcher()(target('/html')), new NotFoundError('response body is not JSON'));
 });
 
-test('fails when the body exceeds the size limit', async () => {
-  await assert.rejects(localFetcher({ maxBytes: 1024 })(target('/large')), /exceeds 1024 bytes/);
+test('reports a body over the size limit as an unusable document, not a failed fetch', async () => {
+  await assert.rejects(
+    localFetcher({ maxBytes: 1024 })(target('/large')),
+    new NotFoundError('response body exceeds 1024 bytes')
+  );
 });
 
 test('fails when the body stalls past the deadline', async () => {
-  await assert.rejects(localFetcher({ timeoutMs: 150 })(target('/slow')), /within 150 ms/);
+  await assert.rejects(
+    localFetcher({ timeoutMs: 150 })(target('/slow')),
+    new FetchError('no complete response within 150 ms')
+  );
 });
 
 test('fails when no response arrives before the deadline', async () => {

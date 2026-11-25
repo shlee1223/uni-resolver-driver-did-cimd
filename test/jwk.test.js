@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { NotFoundError } from '../src/errors.js';
 import { computeThumbprint, selectVerificationKeys } from '../src/jwk.js';
 
 /** RFC 7638, section 3.1. */
@@ -48,21 +49,30 @@ test('keeps a key that declares neither use nor key_ops, preserving kid', () => 
   assert.deepEqual(selected.jwk, { ...EC, kid: 'key-1' });
 });
 
-test('removes private parameters and keeps the public key', () => {
-  const [selected] = selectVerificationKeys([{ ...EC, d: 'secret' }]);
-  assert.equal(Object.hasOwn(selected.jwk, 'd'), false);
-  assert.equal(selected.jwk.x, EC.x);
+const SECRET_KEY_SETS = [
+  ['an EC private key', [{ ...EC, d: 'secret' }]],
+  ['an RSA private key', [{ ...RFC7638_RSA, d: 's', p: 's', q: 's', dp: 's', dq: 's', qi: 's' }]],
+  ['an RSA key with other primes', [{ ...RFC7638_RSA, oth: [] }]],
+  ['a symmetric key', [{ kty: 'oct', k: 'c2VjcmV0' }]],
+  ['a private key marked for encryption', [{ ...EC, use: 'enc', d: 'secret' }]],
+  ['a private key beside a sound public key', [RFC8037_OKP, { ...EC, d: 'secret' }]],
+];
 
-  const [rsa] = selectVerificationKeys([{ ...RFC7638_RSA, d: 's', p: 's', q: 's', dp: 's', dq: 's', qi: 's', oth: [] }]);
-  assert.deepEqual(rsa.jwk, RFC7638_RSA);
-});
+for (const [name, keys] of SECRET_KEY_SETS) {
+  test(`rejects a key set that carries ${name}, instead of stripping it`, () => {
+    assert.throws(
+      () => selectVerificationKeys(keys),
+      new NotFoundError('the JWK Set carries private or symmetric key material')
+    );
+  });
+}
 
 test('discards keys not usable for verifying signatures', () => {
   const kept = selectVerificationKeys([
     { ...EC, use: 'enc' },
     { ...RFC8037_OKP, key_ops: ['sign'] },
     { ...RFC7638_RSA, key_ops: 'verify' },
-    { kty: 'oct', k: 'c2VjcmV0' },
+    { kty: 'oct' },
     { kty: 'EC', crv: 'P-256', x: EC.x },
     'not a key',
     null,

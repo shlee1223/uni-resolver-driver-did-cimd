@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, negotiate } from '../src/server.js';
 
-const DID = 'did:cimd:example.com:agents:billing';
+const DID = 'did:cimd:example.com:clients:billing';
 const DOCUMENT = { '@context': ['https://www.w3.org/ns/did/v1'], id: DID };
 const SUCCESS = {
   didDocument: DOCUMENT,
@@ -14,11 +14,10 @@ const error = (type) => ({
   didResolutionMetadata: { error: { type, title: 'title', detail: 'detail' } },
   didDocumentMetadata: {},
 });
-const DEACTIVATED = { didDocument: null, didResolutionMetadata: {}, didDocumentMetadata: { deactivated: true } };
 
 const RESULTS = {
   [DID]: SUCCESS,
-  'did:cimd:example.com:gone': DEACTIVATED,
+  'did:cimd:example.com:unreachable': error('INTERNAL_ERROR'),
   'did:cimd:example.com:missing': error('NOT_FOUND'),
   'did:cimd:Example.com:a': error('INVALID_DID'),
 };
@@ -71,7 +70,7 @@ test('answers with the DID document alone when only a document type is accepted'
 test('maps resolution outcomes to the status codes of the HTTP binding', async () => {
   assert.equal((await get('did:cimd:Example.com:a', 'application/did-resolution')).status, 400);
   assert.equal((await get('did:cimd:example.com:missing', 'application/did-resolution')).status, 404);
-  assert.equal((await get('did:cimd:example.com:gone', 'application/did-resolution')).status, 410);
+  assert.equal((await get('did:cimd:example.com:unreachable', 'application/did-resolution')).status, 500);
 });
 
 test('returns the resolution result for an error even when a document was asked for', async () => {
@@ -79,12 +78,6 @@ test('returns the resolution result for an error even when a document was asked 
   assert.equal(status, 404);
   assert.equal(type, 'application/did-resolution');
   assert.equal(body.didResolutionMetadata.error.type, 'NOT_FOUND');
-});
-
-test('returns the deactivation result even when a document was asked for', async () => {
-  const { status, body } = await get('did:cimd:example.com:gone');
-  assert.equal(status, 410);
-  assert.deepEqual(body, DEACTIVATED);
 });
 
 test('answers 406 when no acceptable representation exists', async () => {
@@ -118,7 +111,7 @@ test('logs the reason when a resolution fails, and none when it succeeds', async
   await get('did:cimd:example.com:missing', 'application/did-resolution');
   await get(DID, 'application/did-resolution');
   assert.match(logged[0], /^"did:cimd:example\.com:missing" -> 404 in \d+ ms: "detail"$/);
-  assert.match(logged[1], /^"did:cimd:example\.com:agents:billing" -> 200 in \d+ ms$/);
+  assert.match(logged[1], /^"did:cimd:example\.com:clients:billing" -> 200 in \d+ ms$/);
 });
 
 test('logs a decoded identifier on one line', async () => {
