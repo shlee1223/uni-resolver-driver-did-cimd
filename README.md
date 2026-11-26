@@ -4,7 +4,7 @@ A [Universal Resolver](https://github.com/decentralized-identity/universal-resol
 [`did:cimd` method](https://github.com/shlee1223/did-method-cimd/blob/main/did-method-cimd.md).
 
 > `did:cimd` is an independent work. It is not part of, affiliated with, or endorsed by the OAuth
-> Client ID Metadata Document specification, its authors, or the IETF OAuth Working Group.
+> Client ID Metadata Document Internet-Draft, its authors, or the IETF OAuth Working Group.
 
 A `did:cimd` identifier names an OAuth client by its Client ID Metadata Document (CIMD). The driver
 fetches that document over HTTPS, checks it against the method's profile, and derives the DID
